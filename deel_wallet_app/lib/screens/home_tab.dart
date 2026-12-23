@@ -9,6 +9,7 @@ import 'history_screen.dart';
 import 'legal_screen.dart';
 import 'sell_holdings_screen.dart';
 import 'stock_detail_screen.dart';
+import 'withdraw_screen.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key, required this.onNavigate});
@@ -136,6 +137,10 @@ class HomeTab extends StatelessWidget {
                 _Action(Icons.add_circle_outline, 'Dépôt', () async {
                   await Navigator.push(context,
                       MaterialPageRoute(builder: (_) => const DepositScreen()));
+                }),
+                _Action(Icons.arrow_circle_up_outlined, 'Retrait', () async {
+                  await Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const WithdrawScreen()));
                 }),
                 _Action(Icons.sell_outlined, 'Vendre', () {
                   Navigator.push(context,

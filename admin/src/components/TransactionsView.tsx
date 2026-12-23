@@ -46,7 +46,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   // Main view state filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'ANONYMIZED'>('ALL');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'BUY' | 'SELL' | 'DEPOSIT'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'BUY' | 'SELL' | 'DEPOSIT' | 'WITHDRAW'>('ALL');
   const [period, setPeriod] = useState('01/10/2023 - 31/10/2023');
 
   // Rejection modal state
@@ -415,6 +415,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <p className="font-sans text-[13px] text-[#574235]/80 leading-relaxed max-w-md">
                   {selectedTransaction.type === 'DEPOSIT'
                     ? "Dépôt Jèko : le solde est crédité automatiquement dès la confirmation du paiement. Aucune action requise, cette fiche est en lecture seule."
+                    : selectedTransaction.type === 'WITHDRAW'
+                    ? "Demande de retrait client (100 à 500 FCFA, 0 frais) : vérifiez le montant et le numéro bénéficiaire avant de valider ou d'annuler."
                     : "En validant cette transaction, vous confirmez officiellement la réception des fonds et autorisez l'exécution de l'ordre de bourse par nos courtiers partenaires."}
                 </p>
               </div>
@@ -494,6 +496,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           >
             <option value="ALL">Tous Types</option>
             <option value="DEPOSIT">💰 Dépôt (Jèko)</option>
+            <option value="WITHDRAW">💸 Retrait</option>
             <option value="BUY">📈 Achat (Stock)</option>
             <option value="SELL">📉 Vente (Liquidation)</option>
           </select>
@@ -605,6 +608,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       {tx.type === 'DEPOSIT' ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-bold text-[11px] border border-blue-200">
                           💰 Dépôt
+                        </span>
+                      ) : tx.type === 'WITHDRAW' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-[11px] border border-amber-200">
+                          💸 Retrait
                         </span>
                       ) : tx.type === 'SELL' ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-bold text-[11px] border border-red-200">

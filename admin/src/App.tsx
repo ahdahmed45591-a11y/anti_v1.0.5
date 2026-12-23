@@ -78,7 +78,11 @@ function mapUser(u: any, token: string): User {
 function mapTransaction(t: any): Transaction {
   const s = (t.status || '').toLowerCase();
   const rawType = (t.type || 'BUY').toUpperCase();
-  const txType: 'BUY' | 'SELL' | 'DEPOSIT' = (rawType === 'DEPOSIT' || rawType === 'RECHARGE') ? 'DEPOSIT' : (rawType === 'SELL' ? 'SELL' : 'BUY');
+  const txType: 'BUY' | 'SELL' | 'DEPOSIT' | 'WITHDRAW' =
+    (rawType === 'DEPOSIT' || rawType === 'RECHARGE') ? 'DEPOSIT'
+    : rawType === 'WITHDRAW' ? 'WITHDRAW'
+    : rawType === 'SELL' ? 'SELL'
+    : 'BUY';
   return {
     id: t.id,
     clientName: t.userName || 'Client',
@@ -89,7 +93,7 @@ function mapTransaction(t: any): Transaction {
     accountType: 'Standard',
     balance: typeof t.balance === 'number' ? t.balance : (parseFloat(t.balance) || 0),
     ticker: t.ticker || (txType === 'DEPOSIT' ? 'CASH' : '-'),
-    companyName: t.company || (txType === 'DEPOSIT' ? 'Dépôt Mobile Money' : (t.ticker || '-')),
+    companyName: t.company || (txType === 'DEPOSIT' ? 'Dépôt Mobile Money' : txType === 'WITHDRAW' ? 'Retrait Mobile Money' : (t.ticker || '-')),
     type: txType,
     quantity: t.quantity || 1,
     unitPrice: t.price || t.total || 0,
@@ -329,8 +333,13 @@ export default function App() {
     // (voir jeko_webhook cote backend, qui refuse deja ce PATCH) -- garde
     // ici aussi pour ne pas meme tenter l'appel depuis les widgets tableau
     // de bord qui n'ont pas leur propre filtre (DashboardView, DashboardBaouView).
-    if (transactions.find(t => t.id === id)?.type === 'DEPOSIT') {
+    const targetTx = transactions.find(t => t.id === id);
+    if (targetTx?.type === 'DEPOSIT') {
       triggerToast('Les dépôts sont crédités automatiquement, aucune validation requise.', 'error');
+      return;
+    }
+    if (targetTx?.type === 'WITHDRAW' && (targetTx.totalAmount < 100 || targetTx.totalAmount > 500)) {
+      triggerToast('Montant de retrait invalide (doit être entre 100 et 500 FCFA).', 'error');
       return;
     }
     try {
@@ -736,6 +745,7 @@ export default function App() {
         setSearchQuery={setSearchQuery}
         placeholderText="Rechercher une transaction, un client..."
         pendingTransactionsCount={transactions.filter(t => t.status === 'PENDING').length}
+        pendingWithdrawalsCount={transactions.filter(t => t.status === 'PENDING' && t.type === 'WITHDRAW').length}
         pendingKycCount={users.filter(u => u.kycStatus === 'PENDING').length}
         openTicketsCount={tickets.filter(t => t.status === 'OUVERT').length}
         onSupportClick={(target) => {

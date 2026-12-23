@@ -94,6 +94,9 @@ String _txnLabel(Map<String, dynamic> t) {
   if (type == 'DEPOSIT' || type == 'RECHARGE') {
     return 'Dépôt ${t['paymentMethod'] ?? ''}'.trim();
   }
+  if (type == 'WITHDRAW') {
+    return 'Retrait ${t['paymentMethod'] ?? ''}'.trim();
+  }
   if (type == 'BUY') return 'Achat $ticker';
   if (type == 'SELL') return 'Vente $ticker';
   if (type == 'DIVIDEND' || type == 'DIVIDENDE') return 'Dividende $ticker';
@@ -106,6 +109,7 @@ String _txnNote(Map<String, dynamic> t) {
   final status = (t['status'] ?? '').toString();
   final base = switch (type) {
     'DEPOSIT' || 'RECHARGE' => 'Recharge',
+    'WITHDRAW' => 'Retrait',
     'BUY' => 'Bourse',
     'SELL' => 'Vente',
     'DIVIDEND' || 'DIVIDENDE' => 'Dividende',
@@ -120,7 +124,7 @@ double _txnAmount(Map<String, dynamic> t) {
   final type = (t['type'] ?? '').toString();
   final total = (t['total'] as num?)?.toDouble() ?? 0;
   final grandTotal = (t['grandTotal'] as num?)?.toDouble() ?? total;
-  return type == 'BUY' ? -grandTotal : total;
+  return (type == 'BUY' || type == 'WITHDRAW') ? -grandTotal : total;
 }
 
 /// ponytail: un seul seam vers le backend_django (voir api.dart). Chaque
@@ -176,6 +180,14 @@ class Repo {
   /// credit instantane non verifie.
   static Future<Map<String, dynamic>> initDeposit(double amount) =>
       Api.post('/api/transactions', {'type': 'DEPOSIT', 'price': amount});
+
+  static Future<Map<String, dynamic>> withdraw(double amount, String method, String phone) =>
+      Api.post('/api/transactions', {
+        'type': 'WITHDRAW',
+        'price': amount,
+        'paymentMethod': method,
+        'paymentRef': phone,
+      });
 
   /// Ordre d'achat : cree une transaction BUY "pending". Le montant est gele
   /// (debite) des la creation de l'ordre et rembourse si l'admin rejette

@@ -36,6 +36,10 @@ from .models import AuditLog, LedgerEntry, Message, Ticket, Transaction, User
 JWT_SECRET = settings.JWT_SECRET
 UPLOAD_DIR = settings.UPLOAD_DIR
 
+# Bornes de retrait Mobile Money (0 frais pour le moment).
+WITHDRAW_MIN = Decimal("100")
+WITHDRAW_MAX = Decimal("500")
+
 # Seules valeurs acceptees pour User.kyc (max_length=20). "verified" est la
 # seule qui deverrouille les operations d'argent (voir create_transaction).
 KYC_STATUSES = ("pending", "verified", "rejected", "suspended")
@@ -1001,6 +1005,57 @@ def create_transaction(request, sess):
         )
         return Response({"success": True, "data": tx.as_dict(), "paymentUrl": payment_url}, status=201)
 
+    if kind == "WITHDRAW":
+        amount = money(price)
+        if amount < WITHDRAW_MIN or amount > WITHDRAW_MAX:
+            return Response(
+                {"error": f"Le montant d'un retrait doit être compris entre {int(WITHDRAW_MIN)} et {int(WITHDRAW_MAX)} FCFA."},
+                status=400,
+            )
+        method = (d.get("paymentMethod") or "").strip()[:120]
+        phone = (d.get("paymentRef") or "").strip()[:120]
+        if not method or not phone:
+            return Response(
+                {"error": "Opérateur Mobile Money et numéro bénéficiaire requis."},
+                status=400,
+            )
+        try:
+            with db_transaction.atomic():
+                user = User.objects.select_for_update().filter(id=user.id).first()
+                if user.balance < amount:
+                    return Response(
+                        {"error": f"Solde insuffisant ({user.balance} FCFA dispo, {amount:.0f} FCFA requis)."},
+                        status=400,
+                    )
+                tx = Transaction.objects.create(
+                    id=str(uuid.uuid4()),
+                    user=user,
+                    user_email=d.get("userEmail") or user.email,
+                    user_name=d.get("userName") or user.name,
+                    ticker="CASH",
+                    company=f"Retrait {method}",
+                    type="WITHDRAW",
+                    quantity=1,
+                    price=amount,
+                    total=amount,
+                    fees=0,
+                    tva=0,
+                    grand_total=amount,
+                    status="pending",
+                    payment_ref=phone,
+                    payment_method=method,
+                    submitted_at=now_iso(),
+                    idempotency_key=idem_key or None,
+                )
+                apply_balance(user, -amount, "Gel retrait", tx)
+        except IntegrityError:
+            existing = Transaction.objects.filter(user=user, idempotency_key=idem_key).first() if idem_key else None
+            if existing:
+                return Response({"success": True, "data": existing.as_dict(), "replayed": True}, status=200)
+            raise
+        _notify_admin_withdraw(tx)
+        return Response({"success": True, "data": tx.as_dict()}, status=201)
+
     # select_for_update : deux ordres simultanes ne doivent pas ecraser
     # le meme solde (le store Node en memoire avait ce trou).
     try:
@@ -1104,22 +1159,52 @@ def apply_balance(user, delta, reason, tx=None):
 def _credit_deposit(tx):
     """Credite le solde pour un DEPOSIT/SELL/DIVIDEND valide -- partage entre
     la validation manuelle admin (validate_transaction) et la confirmation
-    automatique par webhook Jeko (jeko_webhook). BUY est deja debite/gele a
-    la creation (voir create_transaction) : rien a refaire ici. Appeler dans
-    un bloc `db_transaction.atomic()` avec `tx` deja verrouille (select_for_update)."""
-    if tx.type == "BUY":
+    automatique par webhook Jeko (jeko_webhook). BUY et WITHDRAW sont deja
+    debites/geles a la creation (voir create_transaction) : rien a crediter ici.
+    Appeler dans un bloc `db_transaction.atomic()` avec `tx` deja verrouille."""
+    if tx.type in ("BUY", "WITHDRAW"):
         return
     user = User.objects.select_for_update().filter(id=tx.user_id).first()
     if user:
         apply_balance(user, tx.total, f"Crédit {tx.type} validé", tx)
 
 
+def _notify_admin_withdraw(tx):
+    """Notifie les admins (WhatsApp + email si configures) qu'un retrait
+    attend leur validation. Hors atomic(), ne fait jamais echouer la requete."""
+    msg = (
+        f"BAOU Finance : demande de retrait de {tx.grand_total} FCFA "
+        f"par {tx.user_name} ({tx.payment_method} {tx.payment_ref}). "
+        f"Validez ou annulez dans le portail admin."
+    )
+    admins = list(User.objects.filter(role="admin").only("whatsapp", "email"))
+    for adm in admins:
+        zavu.send(adm.whatsapp, msg)
+    emails = [a.email for a in admins if a.email]
+    if emails and settings.EMAIL_HOST:
+        try:
+            send_mail(
+                f"[BAOU] Retrait à valider ({tx.grand_total} FCFA)",
+                msg,
+                settings.DEFAULT_FROM_EMAIL,
+                emails,
+                fail_silently=True,
+            )
+        except Exception:
+            pass
+
+
 def _notify_tx(tx, status_text):
     """Notification WhatsApp/SMS d'un changement de statut d'ordre (achat,
-    vente, depot) -- point commun a validate_transaction, reject_transaction
-    et jeko_webhook. Appeler hors de tout `with db_transaction.atomic()` :
-    un appel reseau ne doit jamais tenir un verrou de ligne."""
-    label = "Depot" if tx.type == "DEPOSIT" else f"{tx.type} {tx.ticker}".strip()
+    vente, depot, retrait) -- point commun a validate_transaction,
+    reject_transaction et jeko_webhook. Appeler hors de tout
+    `with db_transaction.atomic()`."""
+    if tx.type == "DEPOSIT":
+        label = "Depot"
+    elif tx.type == "WITHDRAW":
+        label = "Retrait"
+    else:
+        label = f"{tx.type} {tx.ticker}".strip()
     zavu.send(tx.user.whatsapp,
               f"BAOU Finance : {label} {status_text} ({tx.grand_total} FCFA).")
 
@@ -1140,6 +1225,13 @@ def validate_transaction(request, tx_id):
             # n'a plus le bouton mais l'API restait ouverte.
             return Response(
                 {"error": "Les dépôts sont crédités automatiquement à la confirmation du paiement."},
+                status=400,
+            )
+        if tx.type == "WITHDRAW" and (
+            tx.total < WITHDRAW_MIN or tx.total > WITHDRAW_MAX or tx.total != tx.grand_total
+        ):
+            return Response(
+                {"error": f"Montant de retrait invalide (autorisé : {int(WITHDRAW_MIN)} à {int(WITHDRAW_MAX)} FCFA)."},
                 status=400,
             )
 
@@ -1253,11 +1345,11 @@ def reject_transaction(request, tx_id):
         tx.processed_at = now_iso()
         tx.save()
 
-        if tx.type == "BUY":
-            # Rembourse le montant gele a la creation de l'ordre.
+        if tx.type in ("BUY", "WITHDRAW"):
+            # Rembourse le montant gele a la creation de l'ordre ou du retrait.
             user = User.objects.select_for_update().filter(id=tx.user_id).first()
             if user:
-                apply_balance(user, tx.grand_total, "Remboursement rejet BUY", tx)
+                apply_balance(user, tx.grand_total, f"Remboursement rejet {tx.type}", tx)
     audit(request, "order.reject", target_id=tx.user_id, txId=tx.id,
           type=tx.type, reason=tx.rejection_reason)
     _notify_tx(tx, f"rejeté ({tx.rejection_reason})")

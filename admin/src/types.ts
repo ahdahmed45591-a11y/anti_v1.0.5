@@ -17,7 +17,7 @@ export interface Transaction {
   balance: number; // Available balance
   ticker: string;
   companyName: string;
-  type: 'BUY' | 'SELL' | 'DEPOSIT';
+  type: 'BUY' | 'SELL' | 'DEPOSIT' | 'WITHDRAW';
   quantity: number;
   unitPrice: number;
   totalAmount: number;
