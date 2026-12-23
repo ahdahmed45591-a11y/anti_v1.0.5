@@ -4,8 +4,23 @@ import '../data.dart';
 import '../main.dart';
 import 'sell_stock_screen.dart';
 
-class SellHoldingsScreen extends StatelessWidget {
+class SellHoldingsScreen extends StatefulWidget {
   const SellHoldingsScreen({super.key});
+
+  @override
+  State<SellHoldingsScreen> createState() => _SellHoldingsScreenState();
+}
+
+class _SellHoldingsScreenState extends State<SellHoldingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (brvmStocks.isEmpty) {
+      Repo.stocks().then((_) {
+        if (mounted) setState(() {});
+      }).catchError((_) {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -29,6 +44,10 @@ class SellHoldingsScreen extends StatelessWidget {
                     final h = app.holdings[i];
                     final stock = findStock(h.ticker);
                     final pru = h.avgPrice > 0 ? h.avgPrice : (stock?.price ?? 0);
+                    final sellable = h.sellableQuantity;
+                    final subtitle = h.pendingSellQty > 0
+                        ? '$sellable disponible(s) • ${h.pendingSellQty} en attente de validation'
+                        : '${h.quantity} titres détenus • PRU ${money(pru)}';
                     return ListTile(
                       leading: CircleAvatar(
                           backgroundColor: brandOrange.withValues(alpha: .12),
@@ -36,14 +55,16 @@ class SellHoldingsScreen extends StatelessWidget {
                               style: const TextStyle(
                                   color: brandOrange, fontSize: 12, fontWeight: FontWeight.w700))),
                       title: Text(h.company),
-                      subtitle: Text('${h.quantity} titres détenus • PRU ${money(pru)}'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: stock == null
+                      subtitle: Text(subtitle),
+                      trailing: sellable > 0
+                          ? const Icon(Icons.chevron_right)
+                          : const Icon(Icons.hourglass_top, size: 18, color: brandOrange),
+                      onTap: (stock == null || sellable <= 0)
                           ? null
                           : () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                  builder: (_) => SellStockScreen(stock: stock, maxQty: h.quantity))),
+                                  builder: (_) => SellStockScreen(stock: stock, maxQty: sellable))),
                     );
                   },
                 ),

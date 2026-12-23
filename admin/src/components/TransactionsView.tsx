@@ -306,7 +306,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   </div>
                 </div>
                 <span className="bg-[#ff8200] text-white px-4 py-1 rounded-full text-[11px] font-black uppercase tracking-wider self-start sm:self-center">
-                  Ordre d'Achat
+                  {tx.type === 'SELL' ? 'Ordre de Vente' : tx.type === 'WITHDRAW' ? 'Demande de Retrait' : tx.type === 'DEPOSIT' ? 'Dépôt' : "Ordre d'Achat"}
                 </span>
               </div>
               <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-6">
@@ -417,6 +417,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     ? "Dépôt Jèko : le solde est crédité automatiquement dès la confirmation du paiement. Aucune action requise, cette fiche est en lecture seule."
                     : selectedTransaction.type === 'WITHDRAW'
                     ? "Demande de retrait client (100 à 500 FCFA, 0 frais) : vérifiez le montant et le numéro bénéficiaire avant de valider ou d'annuler."
+                    : selectedTransaction.type === 'SELL'
+                    ? "Ordre de vente client : en validant cette vente, le montant net sera crédité sur le solde disponible du client."
                     : "En validant cette transaction, vous confirmez officiellement la réception des fonds et autorisez l'exécution de l'ordre de bourse par nos courtiers partenaires."}
                 </p>
               </div>
@@ -433,7 +435,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   className="flex-1 md:flex-none px-8 py-2.5 bg-[#006d31] text-white font-sans font-bold text-[13px] rounded-lg hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-sm"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Valider le paiement
+                  {selectedTransaction.type === 'SELL' ? 'Valider la vente' : selectedTransaction.type === 'WITHDRAW' ? 'Valider le retrait' : 'Valider le paiement'}
                 </button>
               </div>
             </div>

@@ -31,7 +31,8 @@ class _SellStockScreenState extends State<SellStockScreen> {
         builder: (_) => AlertDialog(
           title: const Text('Ordre de vente envoyé'),
           content: Text(
-              '$_qty ${widget.stock.ticker} pour ${money(_net)} net, en attente de validation.'),
+              '$_qty ${widget.stock.ticker} pour ${money(_net)} net. '
+              'Votre solde sera crédité après validation par l\'administrateur.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context), child: const Text('OK')),
@@ -88,7 +89,7 @@ class _SellStockScreenState extends State<SellStockScreen> {
                       _sellRow('Frais (0,5 %)', '- ${money(_fees)}'),
                       _sellRow('TVA', '- ${money(_tva)}'),
                       const Divider(),
-                      _sellRow('Net crédité', money(_net), bold: true),
+                      _sellRow('Net à créditer (après validation)', money(_net), bold: true),
                     ],
                   ),
                 ),

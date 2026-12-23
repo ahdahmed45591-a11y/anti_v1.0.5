@@ -82,10 +82,13 @@ Stock? findStock(String ticker) {
 }
 
 class Holding {
-  Holding(this.ticker, this.company, this.quantity, this.avgPrice);
+  Holding(this.ticker, this.company, this.quantity, this.avgPrice,
+      {this.pendingSellQty = 0});
   final String ticker, company;
   int quantity;
   double avgPrice;
+  int pendingSellQty;
+  int get sellableQuantity => (quantity - pendingSellQty).clamp(0, quantity);
 }
 
 String _txnLabel(Map<String, dynamic> t) {
@@ -319,6 +322,12 @@ class AppState extends ChangeNotifier {
       if (t.type == 'DIVIDEND' || t.type == 'DIVIDENDE') dividends += t.amount;
       if (t.amount < 0 && t.date.year == now.year && t.date.month == now.month) {
         spentThisMonth += t.amount.abs();
+      }
+    }
+    for (final t in transactions) {
+      if (t.type == 'SELL' && t.status == 'pending' && t.ticker.isNotEmpty) {
+        final h = byTicker[t.ticker];
+        if (h != null) h.pendingSellQty += t.quantity;
       }
     }
     holdings = byTicker.values.where((h) => h.quantity > 0).toList();

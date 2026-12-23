@@ -76,9 +76,11 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+        builder: (context, _) => RefreshIndicator(
+          onRefresh: app.refresh,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
             Row(
               children: [
                 const Text('Bonjour 👋',
@@ -252,13 +254,12 @@ class HomeTab extends StatelessWidget {
                 ),
               ],
             ),
-            FutureBuilder(
-              future: Repo.transactions(),
-              builder: (_, snap) => Column(
-                  children: (snap.data ?? []).take(3).map(_txnTile).toList()),
+            Column(
+              children: app.transactions.take(3).map(_txnTile).toList(),
             ),
           ],
         ),
+      ),
       );
 
   Widget _holdingTile(BuildContext context, Holding h) {
@@ -290,7 +291,9 @@ class HomeTab extends StatelessWidget {
           money(t.amount.abs()),
           style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: t.amount >= 0 ? brandGreen : Colors.black87),
+              color: t.status == 'pending'
+                  ? brandOrange
+                  : (t.amount >= 0 ? brandGreen : Colors.black87)),
         ),
       );
 }

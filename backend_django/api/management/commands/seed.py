@@ -46,7 +46,7 @@ class Command(BaseCommand):
         )
 
         # Compte de demonstration demo@baou.ci
-        demo_user, _ = User.objects.get_or_create(
+        demo_user, demo_created = User.objects.get_or_create(
             email="demo@baou.ci",
             defaults={
                 "id": "CLI-DEMO-001",
@@ -55,11 +55,11 @@ class Command(BaseCommand):
                 "role": "client",
                 "level": 1,
                 "kyc": "verified",
+                "balance": 156000,
                 "whatsapp": "0700000000",
                 "joined_at": dt.datetime.now(dt.timezone.utc).isoformat(),
             },
         )
-        demo_user.balance = 156000
         demo_user.kyc = "verified"
 
         # Portefeuille : Sonatel CI (3), BOA Côte d'Ivoire (9), BICICI (7)
