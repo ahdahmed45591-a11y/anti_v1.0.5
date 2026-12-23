@@ -37,8 +37,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       await Repo.register(_name.text, _email.text, _password.text);
       await app.refresh();
       if (!mounted) return;
-      Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => const Shell()));
+      Navigator.pushAndRemoveUntil(
+          context, MaterialPageRoute(builder: (_) => const Shell()), (_) => false);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));

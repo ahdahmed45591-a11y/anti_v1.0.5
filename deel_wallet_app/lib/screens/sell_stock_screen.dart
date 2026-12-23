@@ -89,7 +89,7 @@ class _SellStockScreenState extends State<SellStockScreen> {
                       _sellRow('Frais (0,5 %)', '- ${money(_fees)}'),
                       _sellRow('TVA', '- ${money(_tva)}'),
                       const Divider(),
-                      _sellRow('Net à créditer (après validation)', money(_net), bold: true),
+                      _sellRow('Net après validation', money(_net), bold: true),
                     ],
                   ),
                 ),
