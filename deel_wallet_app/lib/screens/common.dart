@@ -29,18 +29,17 @@ void logout(BuildContext context) {
   );
 }
 
-void infoDialog(BuildContext context, String title, String body) {
-  showDialog(
-    context: context,
-    builder: (_) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
-      ],
-    ),
-  );
-}
+Future<void> infoDialog(BuildContext context, String title, String body) =>
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+        ],
+      ),
+    );
 
 /// Ouvre WhatsApp sur une conversation avec [phone] (format local 0XXXXXXXXX,
 /// converti en indicatif +225). Affiche un message d'erreur si aucune app
